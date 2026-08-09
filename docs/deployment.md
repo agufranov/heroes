@@ -16,7 +16,7 @@ Node-процесс слушает только порт `8787`; извне к �
 
 Выйдите из интерактивной SSH-сессии, если она открыта. Следующие три команды выполняются именно на локальной машине из корня проекта, где существует каталог `deploy`, а не в приглашении `user@denizoglu:~$`:
 
-```powershell
+```bash
 ssh user@denizoglu.online "mkdir -p /tmp/ironbound-bootstrap"
 scp deploy/server/bootstrap.sh deploy/server/ironbound-server.service deploy/server/ironbound-server.env.example deploy/server/nginx-heroes-server.conf user@denizoglu.online:/tmp/ironbound-bootstrap/
 ssh -t user@denizoglu.online "sudo bash /tmp/ironbound-bootstrap/bootstrap.sh https://GITHUB_USER.github.io"
@@ -70,13 +70,13 @@ sudo systemctl reload nginx
 
 ### Первый и последующие деплои сервера
 
-На локальной Windows-машине должны быть `node`, `npm`, `ssh` и `scp`. Из корня проекта выполните:
+На локальной машине должны быть `node`, `npm`, `ssh`, `scp`, `curl` и Git Bash. Из корня проекта в Git Bash выполните:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File deploy/deploy-server.ps1
+```bash
+bash deploy/deploy-server.sh
 ```
 
-Скрипт проверяет и собирает сервер, загружает автономный `server.cjs`, перезапускает systemd unit и проверяет локальный и публичный health-check. Другой SSH endpoint можно передать через `-Server`.
+Скрипт проверяет и собирает сервер, загружает автономный `server.cjs` и nginx snippet, запускает отдельный remote activation script, перезапускает systemd unit и проверяет локальный и публичный health-check. Другой SSH endpoint передаётся первым аргументом: `bash deploy/deploy-server.sh another-user@example.com`.
 
 Диагностика на VPS:
 
@@ -98,7 +98,7 @@ Workflow `.github/workflows/deploy-pages.yml` автоматически:
 
 В этом локальном репозитории remote пока не настроен. Создайте пустой GitHub-репозиторий, затем привяжите и отправьте текущую ветку (замените placeholders):
 
-```powershell
+```bash
 git remote add origin https://github.com/GITHUB_USER/REPOSITORY.git
 git push -u origin master
 ```

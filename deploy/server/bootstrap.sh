@@ -77,5 +77,5 @@ Bootstrap завершён. Теперь:
 1. Добавьте в HTTPS server-блок denizoglu.online строку:
    include /etc/nginx/snippets/ironbound-server.conf;
 2. Выполните: sudo nginx -t && sudo systemctl reload nginx
-3. С рабочей машины запустите deploy/deploy-server.ps1.
+3. Из Git Bash на рабочей машине запустите: bash deploy/deploy-server.sh
 EOF
