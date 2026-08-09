@@ -13,7 +13,7 @@ Node-процесс слушает только порт `8787`; извне к �
 
 Команды ниже рассчитаны на Debian/Ubuntu, nginx и пользователя `user@denizoglu.online`. Подставьте GitHub username в origin. Для GitHub Pages origin не содержит имя репозитория: нужен именно `https://GITHUB_USER.github.io`.
 
-На локальной машине из корня проекта:
+Выйдите из интерактивной SSH-сессии, если она открыта. Следующие три команды выполняются именно на локальной машине из корня проекта, где существует каталог `deploy`, а не в приглашении `user@denizoglu:~$`:
 
 ```powershell
 ssh user@denizoglu.online "mkdir -p /tmp/ironbound-bootstrap"
@@ -22,6 +22,35 @@ ssh -t user@denizoglu.online "sudo bash /tmp/ironbound-bootstrap/bootstrap.sh ht
 ```
 
 Bootstrap устанавливает Node.js 22 при необходимости, создаёт системного пользователя и каталог приложения, регистрирует systemd unit, создаёт `/etc/ironbound-server.env` и ставит nginx snippet.
+
+#### Если `apt update` падает с `NO_PUBKEY` Docker
+
+Это поломка уже настроенного Docker APT-репозитория, а не Ironbound. Bootstrap останавливается, потому что при такой ошибке нельзя безопасно устанавливать пакеты. На VPS сначала найдите файл старого источника:
+
+```bash
+grep -R "download.docker.com/linux/ubuntu" /etc/apt/sources.list /etc/apt/sources.list.d/
+```
+
+Если команда показывает `/etc/apt/sources.list.d/docker.list`, временно и обратимо отключите его, затем настройте актуальный keyring и DEB822 source:
+
+```bash
+sudo mv /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.list.disabled
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+. /etc/os-release
+printf 'Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' "${UBUNTU_CODENAME:-$VERSION_CODENAME}" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/docker.sources
+sudo apt update
+```
+
+Если `grep` показывает другой файл, не переносите `docker.list` вслепую: отключите или исправьте именно найденный источник. После успешного `sudo apt update` снова запустите bootstrap:
+
+```bash
+sudo bash /tmp/ironbound-bootstrap/bootstrap.sh https://GITHUB_USER.github.io
+```
 
 Откройте действующий HTTPS `server`-блок для `denizoglu.online` и добавьте внутрь него:
 
