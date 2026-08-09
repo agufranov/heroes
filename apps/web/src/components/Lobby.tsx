@@ -57,7 +57,7 @@ function RosterRow({ army, index }: { army: ArmyPreset; index: number }) {
   );
 }
 
-export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue }: LobbyProps) {
+export function Lobby({ connection, waiting, onCancelQueue }: LobbyProps) {
   const [audioMuted, toggleAudio] = useAudioMuted();
   const [selectedId, setSelectedId] = useState(ARMIES[0]!.id);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem("ironbound.player-name") || "Странник");
@@ -160,12 +160,22 @@ export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue
           <span className="power-total"><Scale size={15} /><b>{power.toLocaleString("ru-RU")}</b> силы</span>
         </div>
         <div className="match-actions">
-          <button className="button button--secondary" onClick={() => onPractice(selected.id, saveName())}>
-            <Gamepad2 size={19} /><span><small>ПРОВЕРИТЬ СОСТАВ</small>Бой с тактиком</span>
-          </button>
-          <button className="button button--primary" disabled={connection !== "online"} onClick={() => onOnline(selected.id, saveName())}>
-            <Search size={20} /><span><small>БЫСТРЫЙ ПОИСК</small>Найти соперника</span><ChevronRight size={20} />
-          </button>
+          <div className="locked-match-action" tabIndex={0} aria-describedby="practice-locked-tooltip">
+            <button className="button button--secondary" disabled>
+              <Gamepad2 size={19} /><span><small>ПРОВЕРИТЬ СОСТАВ</small>Бой с тактиком</span>
+            </button>
+            <span className="match-lock-tooltip" id="practice-locked-tooltip" role="tooltip">
+              Вставьте оригинальный CD Heroes III, чтобы играть
+            </span>
+          </div>
+          <div className="locked-match-action" tabIndex={0} aria-describedby="online-locked-tooltip">
+            <button className="button button--primary" disabled>
+              <Search size={20} /><span><small>БЫСТРЫЙ ПОИСК</small>Найти соперника</span><ChevronRight size={20} />
+            </button>
+            <span className="match-lock-tooltip" id="online-locked-tooltip" role="tooltip">
+              Вставьте оригинальный CD Heroes III, чтобы играть
+            </span>
+          </div>
         </div>
       </section>
 
