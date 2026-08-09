@@ -40,7 +40,9 @@ npm run build -w @ironbound/web
 
 Web получает WebSocket URL во время build через `VITE_WS_URL`. Если переменная отсутствует, клиент использует `/ws` на текущем host. Для HTTPS-клиента нужен `wss://`.
 
-Server использует `PORT` (по умолчанию 8787) и `ALLOWED_ORIGINS`. В production allowlist обязателен. Docker entrypoints находятся в `Dockerfile.web` и `Dockerfile.server`.
+Server использует `HOST` (по умолчанию `0.0.0.0`), `PORT` (по умолчанию 8787) и `ALLOWED_ORIGINS`. В production allowlist обязателен. Docker entrypoints находятся в `Dockerfile.web` и `Dockerfile.server`.
+
+Production server на `denizoglu.online` работает как один systemd-процесс за nginx. Публичные endpoints — `/heroes-server/health` и `/heroes-server/ws`, nginx снимает этот prefix перед проксированием на `127.0.0.1:8787`. Первый запуск описан в `deploy/server/bootstrap.sh`, повторная выкладка — в `deploy/deploy-server.ps1`, пользовательская инструкция — в `docs/deployment.md`. Для GitHub Pages в `ALLOWED_ORIGINS` указывается origin `https://GITHUB_USER.github.io` без пути репозитория.
 
 ## Известные грабли
 

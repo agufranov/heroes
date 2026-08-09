@@ -62,6 +62,8 @@ packages/game            общие правила, контент, hex-геом
 
 ## Раздельный деплой
 
+Готовая инструкция для VPS с nginx и GitHub Pages находится в [`docs/deployment.md`](docs/deployment.md).
+
 Сервер:
 
 ```bash

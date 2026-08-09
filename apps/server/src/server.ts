@@ -14,6 +14,7 @@ import {
 import { WebSocket, WebSocketServer } from "ws";
 
 const PORT = Number.parseInt(process.env.PORT ?? "8787", 10);
+const HOST = process.env.HOST ?? "0.0.0.0";
 const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS ?? "").split(",").map((value) => value.trim()).filter(Boolean));
 
 interface LiveSocket extends WebSocket {
@@ -305,6 +306,6 @@ const heartbeat = setInterval(() => {
 
 wss.on("close", () => clearInterval(heartbeat));
 
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`Ironbound battle server listening on :${PORT}`);
+httpServer.listen(PORT, HOST, () => {
+  console.log(`Ironbound battle server listening on ${HOST}:${PORT}`);
 });
