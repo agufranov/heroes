@@ -6,24 +6,25 @@ import { Lobby } from "./components/Lobby";
 import { useGameSession } from "./hooks/useGameSession";
 
 function AudioGate({ onStarted }: { onStarted: () => void }) {
+  const [state, setState] = useState<"loading" | "ready" | "starting" | "error">("loading");
+
+  const prepare = () => {
+    setState("loading");
+    void prepareMenuTheme()
+      .then(() => setState("ready"))
+      .catch(() => setState("error"));
+  };
+
+  const start = () => {
+    setState("starting");
+    void startPreparedMenuTheme()
+      .then(onStarted)
+      .catch(() => setState("error"));
+  };
+
   useEffect(() => {
-    let active = true;
-
-    const startGame = async () => {
-      try {
-        await prepareMenuTheme();
-        await startPreparedMenuTheme();
-      } catch {
-        // Loading or autoplay can be blocked by the browser. The lobby audio
-        // controller will retry playback on the first user interaction.
-      } finally {
-        if (active) onStarted();
-      }
-    };
-
-    void startGame();
-    return () => { active = false; };
-  }, [onStarted]);
+    prepare();
+  }, []);
 
   return (
     <main className="audio-gate">
@@ -31,10 +32,19 @@ function AudioGate({ onStarted }: { onStarted: () => void }) {
         <span className="audio-gate__sigil"><Swords size={34} /></span>
         <p>IRONBOUND · TACTICAL DUELS</p>
         <h1>Знамёна ждут</h1>
-        <div className="audio-gate__status" role="status">
-          <LoaderCircle className="audio-gate__spinner" size={24} />
-          <span>Подготавливаем игру…</span>
-        </div>
+        {state === "ready" ? (
+          <button className="button button--primary audio-gate__start" onClick={start}>Войти</button>
+        ) : state === "error" ? (
+          <div className="audio-gate__error" role="alert">
+            <span>Не удалось подготовить игру.</span>
+            <button className="button button--primary" onClick={prepare}>Повторить</button>
+          </div>
+        ) : (
+          <div className="audio-gate__status" role="status">
+            <LoaderCircle className="audio-gate__spinner" size={24} />
+            <span>{state === "starting" ? "Открываем игру…" : "Подготавливаем игру…"}</span>
+          </div>
+        )}
         <small>Собираем армии и поднимаем знамёна.</small>
       </div>
     </main>
