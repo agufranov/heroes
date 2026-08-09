@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, Swords } from "lucide-react";
 import { prepareMenuTheme, startPreparedMenuTheme } from "./audio/gameAudio";
 import { Battle } from "./components/Battle";
@@ -6,18 +6,28 @@ import { Lobby } from "./components/Lobby";
 import { useGameSession } from "./hooks/useGameSession";
 
 function AudioGate({ onStarted }: { onStarted: () => void }) {
+  const [state, setState] = useState<"loading" | "starting" | "needs-gesture" | "error">("loading");
+
+  const startFromGesture = useCallback(() => {
+    if (state !== "needs-gesture") return;
+    setState("starting");
+    void startPreparedMenuTheme()
+      .then(onStarted)
+      .catch(() => setState("error"));
+  }, [onStarted, state]);
+
   useEffect(() => {
     let active = true;
 
     const startGame = async () => {
       try {
         await prepareMenuTheme();
+        if (!active) return;
+        setState("starting");
         await startPreparedMenuTheme();
-      } catch {
-        // Loading or autoplay can be blocked by the browser. The lobby audio
-        // controller will retry playback on the first user interaction.
-      } finally {
         if (active) onStarted();
+      } catch {
+        if (active) setState("needs-gesture");
       }
     };
 
@@ -26,14 +36,26 @@ function AudioGate({ onStarted }: { onStarted: () => void }) {
   }, [onStarted]);
 
   return (
-    <main className="audio-gate">
+    <main
+      className={`audio-gate ${state === "needs-gesture" ? "is-interactive" : ""}`}
+      tabIndex={state === "needs-gesture" ? 0 : -1}
+      onPointerDown={startFromGesture}
+      onKeyDown={(event) => {
+        if (event.code === "Enter" || event.code === "Space") startFromGesture();
+      }}
+    >
       <div className="audio-gate__card">
         <span className="audio-gate__sigil"><Swords size={34} /></span>
         <p>IRONBOUND · TACTICAL DUELS</p>
         <h1>Знамёна ждут</h1>
         <div className="audio-gate__status" role="status">
-          <LoaderCircle className="audio-gate__spinner" size={24} />
-          <span>Подготавливаем игру…</span>
+          {state === "needs-gesture" ? (
+            <span>Нажмите, чтобы продолжить</span>
+          ) : state === "error" ? (
+            <span>Не удалось запустить игру. Обновите страницу.</span>
+          ) : (
+            <><LoaderCircle className="audio-gate__spinner" size={24} /><span>Подготавливаем игру…</span></>
+          )}
         </div>
         <small>Собираем армии и поднимаем знамёна.</small>
       </div>
