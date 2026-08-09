@@ -56,3 +56,37 @@ sudo journalctl -u ironbound-server -n 100 --no-pager
 curl http://127.0.0.1:8787/health
 curl https://denizoglu.online/heroes-server/health
 ```
+
+## Клиент на GitHub Pages
+
+Workflow `.github/workflows/deploy-pages.yml` автоматически:
+
+- запускается при push в `main` или `master`, а также вручную;
+- берёт правильный base path из настроек Pages, поэтому работает и для `GITHUB_USER.github.io`, и для обычного репозитория `GITHUB_USER.github.io/REPOSITORY/`;
+- собирает клиент с `VITE_WS_URL=wss://denizoglu.online/heroes-server/ws`;
+- публикует `apps/web/dist` через официальный Pages artifact/deploy flow.
+
+В этом локальном репозитории remote пока не настроен. Создайте пустой GitHub-репозиторий, затем привяжите и отправьте текущую ветку (замените placeholders):
+
+```powershell
+git remote add origin https://github.com/GITHUB_USER/REPOSITORY.git
+git push -u origin master
+```
+
+Если GitHub-репозиторий уже содержит коммиты, сначала аккуратно объедините истории; не используйте force push вслепую.
+
+На GitHub откройте `Settings → Pages → Build and deployment → Source` и выберите `GitHub Actions`. После следующего push workflow `Deploy web to GitHub Pages` соберёт и опубликует сайт. Ручной запуск доступен на вкладке `Actions` через `Run workflow`.
+
+До онлайн-теста убедитесь, что `/etc/ironbound-server.env` на VPS содержит origin Pages без пути:
+
+```dotenv
+ALLOWED_ORIGINS=https://GITHUB_USER.github.io
+```
+
+После правки перезапустите сервер:
+
+```bash
+sudo systemctl restart ironbound-server
+```
+
+Проверьте в браузере страницу Pages и дважды запустите «Найти соперника» в разных вкладках. В DevTools WebSocket должен подключаться к `wss://denizoglu.online/heroes-server/ws` без ошибки `403`.

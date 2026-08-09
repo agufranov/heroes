@@ -44,6 +44,8 @@ Server использует `HOST` (по умолчанию `0.0.0.0`), `PORT` (
 
 Production server на `denizoglu.online` работает как один systemd-процесс за nginx. Публичные endpoints — `/heroes-server/health` и `/heroes-server/ws`, nginx снимает этот prefix перед проксированием на `127.0.0.1:8787`. Первый запуск описан в `deploy/server/bootstrap.sh`, повторная выкладка — в `deploy/deploy-server.ps1`, пользовательская инструкция — в `docs/deployment.md`. Для GitHub Pages в `ALLOWED_ORIGINS` указывается origin `https://GITHUB_USER.github.io` без пути репозитория.
 
+GitHub Pages разворачивается workflow `.github/workflows/deploy-pages.yml` при push в `main`/`master` или вручную. Workflow получает base path из `actions/configure-pages`, передаёт его Vite через `--base`, задаёт production WebSocket `wss://denizoglu.online/heroes-server/ws` и публикует только сгенерированный `apps/web/dist`; сам `dist` в Git не добавляется.
+
 ## Известные грабли
 
 - PowerShell без явной UTF-8 настройки иногда показывает русский UTF-8 как mojibake. Не «исправлять кодировку» по одному такому выводу; читать через `Get-Content -Encoding utf8` или проверять файл другим инструментом.
