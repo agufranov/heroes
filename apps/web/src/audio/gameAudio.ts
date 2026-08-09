@@ -32,10 +32,12 @@ let currentMusic: HTMLAudioElement | null = null;
 let currentSource: string | null = null;
 let menuPreparation: Promise<void> | null = null;
 let effectsContext: AudioContext | null = null;
+let iosMainThemeBuffer: AudioBuffer | null = null;
+let iosMainThemeSource: AudioBufferSourceNode | null = null;
+let iosMainThemeGain: GainNode | null = null;
 let windowsErrorBuffer: AudioBuffer | null = null;
 let windowsErrorStartOffset = 0;
 let windowsErrorPreparation: Promise<void> | null = null;
-let iosWindowsErrorEffect: HTMLAudioElement | null = null;
 let currentEffect: AudioBufferSourceNode | null = null;
 let effectGeneration = 0;
 let volumeRampId: number | null = null;
@@ -97,69 +99,6 @@ function isIosWebKit(): boolean {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-function encodeTrimmedWave(buffer: AudioBuffer, startOffset: number): Blob {
-  const channelCount = Math.min(2, buffer.numberOfChannels);
-  const startFrame = Math.min(buffer.length - 1, Math.floor(startOffset * buffer.sampleRate));
-  const frameCount = buffer.length - startFrame;
-  const bytesPerSample = 2;
-  const blockAlign = channelCount * bytesPerSample;
-  const pcmBytes = frameCount * blockAlign;
-  const wave = new ArrayBuffer(44 + pcmBytes);
-  const view = new DataView(wave);
-  const writeText = (offset: number, value: string) => {
-    for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index));
-  };
-
-  writeText(0, "RIFF");
-  view.setUint32(4, 36 + pcmBytes, true);
-  writeText(8, "WAVE");
-  writeText(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, channelCount, true);
-  view.setUint32(24, buffer.sampleRate, true);
-  view.setUint32(28, buffer.sampleRate * blockAlign, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, 16, true);
-  writeText(36, "data");
-  view.setUint32(40, pcmBytes, true);
-
-  const channels = Array.from({ length: channelCount }, (_, channel) => buffer.getChannelData(channel));
-  let outputOffset = 44;
-  for (let frame = startFrame; frame < buffer.length; frame += 1) {
-    for (let channel = 0; channel < channelCount; channel += 1) {
-      const sample = Math.max(-1, Math.min(1, channels[channel]![frame]!));
-      view.setInt16(outputOffset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-      outputOffset += bytesPerSample;
-    }
-  }
-
-  return new Blob([wave], { type: "audio/wav" });
-}
-
-function prepareIosWindowsError(buffer: AudioBuffer): Promise<void> {
-  if (!isIosWebKit()) return Promise.resolve();
-  if (iosWindowsErrorEffect?.readyState && iosWindowsErrorEffect.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
-
-  const effect = new Audio();
-  iosWindowsErrorEffect = effect;
-  effect.preload = "auto";
-  effect.setAttribute("playsinline", "");
-  effect.src = URL.createObjectURL(encodeTrimmedWave(buffer, windowsErrorStartOffset));
-
-  return new Promise<void>((resolve, reject) => {
-    const cleanup = () => {
-      effect.removeEventListener("canplay", handleReady);
-      effect.removeEventListener("error", handleError);
-    };
-    const handleReady = () => { cleanup(); resolve(); };
-    const handleError = () => { cleanup(); reject(new Error("iOS Windows error effect could not be loaded.")); };
-    effect.addEventListener("canplay", handleReady, { once: true });
-    effect.addEventListener("error", handleError, { once: true });
-    effect.load();
-  });
-}
-
 function warmEffectsOutput(context: AudioContext): void {
   const frameCount = Math.max(1, Math.floor(context.sampleRate * 0.04));
   const buffer = context.createBuffer(1, frameCount, context.sampleRate);
@@ -177,6 +116,13 @@ function warmEffectsOutput(context: AudioContext): void {
 }
 
 function rampMusicVolume(target: number, duration: number): void {
+  if (iosMainThemeGain && effectsContext) {
+    const now = effectsContext.currentTime;
+    iosMainThemeGain.gain.cancelScheduledValues(now);
+    iosMainThemeGain.gain.setValueAtTime(iosMainThemeGain.gain.value, now);
+    iosMainThemeGain.gain.linearRampToValueAtTime(target, now + duration / 1000);
+    return;
+  }
   if (!currentMusic || typeof window === "undefined") return;
   if (volumeRampId !== null) window.cancelAnimationFrame(volumeRampId);
   const music = currentMusic;
@@ -212,6 +158,10 @@ function retryMusic(): void {
 
 function requestMusic(request: MusicRequest): void {
   desiredMusic = request;
+  if (isIosWebKit() && request.source === mainTheme && iosMainThemeSource) {
+    rampMusicVolume(muted ? 0 : request.volume, 80);
+    return;
+  }
   startDesiredMusic();
 }
 
@@ -220,6 +170,21 @@ export function playMenuTheme(): void {
 }
 
 export function prepareMenuTheme(): Promise<void> {
+  if (isIosWebKit()) {
+    if (iosMainThemeBuffer) return Promise.resolve();
+    if (menuPreparation) return menuPreparation;
+    menuPreparation = (async () => {
+      try {
+        const response = await fetch(mainTheme);
+        if (!response.ok) throw new Error(`Menu theme request failed: ${response.status}`);
+        iosMainThemeBuffer = await ensureEffectsContext().decodeAudioData(await response.arrayBuffer());
+      } catch (error) {
+        menuPreparation = null;
+        throw error;
+      }
+    })();
+    return menuPreparation;
+  }
   if (typeof Audio === "undefined") return Promise.resolve();
   const music = ensureMusicElement(mainTheme);
   music.loop = true;
@@ -260,7 +225,6 @@ export function prepareWindowsError(): Promise<void> {
       const encodedAudio = await response.arrayBuffer();
       windowsErrorBuffer = await ensureEffectsContext().decodeAudioData(encodedAudio);
       windowsErrorStartOffset = findAudibleStart(windowsErrorBuffer);
-      await prepareIosWindowsError(windowsErrorBuffer);
     } catch (error) {
       windowsErrorPreparation = null;
       throw error;
@@ -271,23 +235,32 @@ export function prepareWindowsError(): Promise<void> {
 
 export async function unlockPreparedWindowsError(): Promise<void> {
   if (!windowsErrorBuffer) throw new Error("Windows error effect is not prepared.");
-  if (iosWindowsErrorEffect) {
-    iosWindowsErrorEffect.muted = true;
-    iosWindowsErrorEffect.currentTime = 0;
-    await iosWindowsErrorEffect.play();
-    iosWindowsErrorEffect.pause();
-    iosWindowsErrorEffect.currentTime = 0;
-    iosWindowsErrorEffect.muted = false;
-    return;
-  }
   const context = ensureEffectsContext();
-  warmEffectsOutput(context);
+  if (!isIosWebKit()) warmEffectsOutput(context);
   if (context.state === "suspended") await context.resume();
   if (context.state !== "running") throw new Error(`Web Audio context is ${context.state}.`);
 }
 
 export async function startPreparedMenuTheme(): Promise<void> {
   desiredMusic = { source: mainTheme, loop: true, volume: 0.42 };
+  if (isIosWebKit()) {
+    if (!iosMainThemeBuffer) throw new Error("iOS main theme is not prepared.");
+    const context = ensureEffectsContext();
+    if (!iosMainThemeSource) {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = iosMainThemeBuffer;
+      source.loop = true;
+      gain.gain.value = muted ? 0 : 0.42;
+      source.connect(gain).connect(context.destination);
+      iosMainThemeSource = source;
+      iosMainThemeGain = gain;
+      source.start(0);
+    }
+    if (context.state === "suspended") await context.resume();
+    if (context.state !== "running") throw new Error(`Web Audio context is ${context.state}.`);
+    return;
+  }
   if (muted || typeof Audio === "undefined") return;
   const music = ensureMusicElement(mainTheme);
   music.loop = true;
@@ -301,7 +274,6 @@ export function playWindowsError(): void {
 
   const generation = ++effectGeneration;
   try { currentEffect?.stop(); } catch { /* The previous one-shot has already ended. */ }
-  iosWindowsErrorEffect?.pause();
   rampMusicVolume((desiredMusic?.volume ?? 0.42) * 0.18, 180);
 
   const finish = () => {
@@ -309,14 +281,6 @@ export function playWindowsError(): void {
     currentEffect = null;
     if (!muted) rampMusicVolume(desiredMusic?.volume ?? 0.42, 420);
   };
-
-  if (iosWindowsErrorEffect) {
-    iosWindowsErrorEffect.currentTime = 0;
-    iosWindowsErrorEffect.onended = finish;
-    iosWindowsErrorEffect.onerror = finish;
-    void iosWindowsErrorEffect.play().catch(finish);
-    return;
-  }
 
   if (!effectsContext) { finish(); return; }
 
@@ -351,6 +315,11 @@ export function playBattleConclusion(conclusion: BattleConclusion): void {
 
 export function stopMusic(): void {
   desiredMusic = null;
+  try { iosMainThemeSource?.stop(); } catch { /* The looping source is already stopped. */ }
+  iosMainThemeSource?.disconnect();
+  iosMainThemeGain?.disconnect();
+  iosMainThemeSource = null;
+  iosMainThemeGain = null;
   currentMusic?.pause();
   currentMusic = null;
   currentSource = null;
@@ -363,12 +332,14 @@ export function setAudioMuted(nextMuted: boolean): void {
   if (muted) {
     effectGeneration += 1;
     try { currentEffect?.stop(); } catch { /* The one-shot may already be stopped. */ }
-    iosWindowsErrorEffect?.pause();
     currentEffect = null;
+    if (iosMainThemeGain && effectsContext) iosMainThemeGain.gain.setValueAtTime(0, effectsContext.currentTime);
     currentMusic?.pause();
     removeUnlockListeners();
   } else {
-    startDesiredMusic();
+    if (iosMainThemeGain && effectsContext) {
+      iosMainThemeGain.gain.setValueAtTime(desiredMusic?.volume ?? 0.42, effectsContext.currentTime);
+    } else startDesiredMusic();
   }
   listeners.forEach((listener) => listener());
 }
