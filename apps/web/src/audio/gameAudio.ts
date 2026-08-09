@@ -29,6 +29,7 @@ interface MusicRequest {
 let desiredMusic: MusicRequest | null = null;
 let currentMusic: HTMLAudioElement | null = null;
 let currentSource: string | null = null;
+let menuPreparation: Promise<void> | null = null;
 let muted = typeof window !== "undefined" && window.localStorage.getItem(MUTE_KEY) === "true";
 const listeners = new Set<() => void>();
 
@@ -44,21 +45,26 @@ function installUnlockListeners(): void {
   document.addEventListener("keydown", retryMusic, true);
 }
 
+function ensureMusicElement(source: string): HTMLAudioElement {
+  if (!currentMusic || currentSource !== source) {
+    currentMusic?.pause();
+    currentMusic = new Audio();
+    currentMusic.crossOrigin = "anonymous";
+    currentMusic.preload = "auto";
+    currentMusic.src = source;
+    currentSource = source;
+  }
+  return currentMusic;
+}
+
 function startDesiredMusic(): void {
   if (!desiredMusic || muted || typeof Audio === "undefined") return;
 
-  if (!currentMusic || currentSource !== desiredMusic.source) {
-    currentMusic?.pause();
-    currentMusic = new Audio();
-    currentSource = desiredMusic.source;
-    currentMusic.preload = "auto";
-    currentMusic.src = desiredMusic.source;
-  }
-
-  currentMusic.loop = desiredMusic.loop;
-  currentMusic.volume = desiredMusic.volume;
+  const music = ensureMusicElement(desiredMusic.source);
+  music.loop = desiredMusic.loop;
+  music.volume = desiredMusic.volume;
   installUnlockListeners();
-  void currentMusic.play().then(removeUnlockListeners).catch(() => {
+  void music.play().then(removeUnlockListeners).catch(() => {
     // Autoplay is expected to fail before a user gesture; the listeners are already armed.
   });
 }
@@ -74,6 +80,45 @@ function requestMusic(request: MusicRequest): void {
 
 export function playMenuTheme(): void {
   requestMusic({ source: mainTheme, loop: true, volume: 0.42 });
+}
+
+export function prepareMenuTheme(): Promise<void> {
+  if (typeof Audio === "undefined") return Promise.resolve();
+  const music = ensureMusicElement(mainTheme);
+  music.loop = true;
+  music.volume = 0.42;
+  if (music.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
+  if (menuPreparation) return menuPreparation;
+
+  menuPreparation = new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      music.removeEventListener("canplay", handleReady);
+      music.removeEventListener("error", handleError);
+    };
+    const handleReady = () => {
+      cleanup();
+      resolve();
+    };
+    const handleError = () => {
+      cleanup();
+      menuPreparation = null;
+      reject(new Error("Menu theme could not be loaded."));
+    };
+    music.addEventListener("canplay", handleReady, { once: true });
+    music.addEventListener("error", handleError, { once: true });
+    music.load();
+  });
+  return menuPreparation;
+}
+
+export async function startPreparedMenuTheme(): Promise<void> {
+  desiredMusic = { source: mainTheme, loop: true, volume: 0.42 };
+  if (muted || typeof Audio === "undefined") return;
+  const music = ensureMusicElement(mainTheme);
+  music.loop = true;
+  music.volume = 0.42;
+  await music.play();
+  removeUnlockListeners();
 }
 
 export function playCombatTheme(): void {
