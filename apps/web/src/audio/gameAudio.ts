@@ -31,6 +31,8 @@ let desiredMusic: MusicRequest | null = null;
 let currentMusic: HTMLAudioElement | null = null;
 let currentSource: string | null = null;
 let menuPreparation: Promise<void> | null = null;
+let windowsErrorEffect: HTMLAudioElement | null = null;
+let windowsErrorPreparation: Promise<void> | null = null;
 let currentEffect: HTMLAudioElement | null = null;
 let effectGeneration = 0;
 let volumeRampId: number | null = null;
@@ -59,6 +61,17 @@ function ensureMusicElement(source: string): HTMLAudioElement {
     currentSource = source;
   }
   return currentMusic;
+}
+
+function ensureWindowsErrorElement(): HTMLAudioElement {
+  if (!windowsErrorEffect) {
+    windowsErrorEffect = new Audio();
+    windowsErrorEffect.crossOrigin = "anonymous";
+    windowsErrorEffect.preload = "auto";
+    windowsErrorEffect.src = windowsError;
+    windowsErrorEffect.volume = 0.9;
+  }
+  return windowsErrorEffect;
 }
 
 function rampMusicVolume(target: number, duration: number): void {
@@ -133,6 +146,33 @@ export function prepareMenuTheme(): Promise<void> {
   return menuPreparation;
 }
 
+export function prepareWindowsError(): Promise<void> {
+  if (typeof Audio === "undefined") return Promise.resolve();
+  const effect = ensureWindowsErrorElement();
+  if (effect.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
+  if (windowsErrorPreparation) return windowsErrorPreparation;
+
+  windowsErrorPreparation = new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      effect.removeEventListener("canplay", handleReady);
+      effect.removeEventListener("error", handleError);
+    };
+    const handleReady = () => {
+      cleanup();
+      resolve();
+    };
+    const handleError = () => {
+      cleanup();
+      windowsErrorPreparation = null;
+      reject(new Error("Windows error effect could not be loaded."));
+    };
+    effect.addEventListener("canplay", handleReady, { once: true });
+    effect.addEventListener("error", handleError, { once: true });
+    effect.load();
+  });
+  return windowsErrorPreparation;
+}
+
 export async function startPreparedMenuTheme(): Promise<void> {
   desiredMusic = { source: mainTheme, loop: true, volume: 0.42 };
   if (muted || typeof Audio === "undefined") return;
@@ -150,10 +190,10 @@ export function playWindowsError(): void {
   currentEffect?.pause();
   rampMusicVolume((desiredMusic?.volume ?? 0.42) * 0.18, 180);
 
-  const effect = new Audio(windowsError);
+  const effect = ensureWindowsErrorElement();
+  effect.pause();
+  effect.currentTime = 0;
   currentEffect = effect;
-  effect.preload = "auto";
-  effect.volume = 0.9;
 
   const finish = () => {
     if (generation !== effectGeneration) return;

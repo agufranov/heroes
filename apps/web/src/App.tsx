@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Swords } from "lucide-react";
-import { prepareMenuTheme, startPreparedMenuTheme } from "./audio/gameAudio";
+import { prepareMenuTheme, prepareWindowsError, startPreparedMenuTheme } from "./audio/gameAudio";
 import { Battle } from "./components/Battle";
 import { Lobby } from "./components/Lobby";
 import { useGameSession } from "./hooks/useGameSession";
@@ -10,7 +10,7 @@ function AudioGate({ onStarted }: { onStarted: () => void }) {
 
   const prepare = () => {
     setState("loading");
-    void prepareMenuTheme()
+    void Promise.all([prepareMenuTheme(), prepareWindowsError().catch(() => undefined)])
       .then(() => setState("ready"))
       .catch(() => setState("error"));
   };
