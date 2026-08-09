@@ -49,14 +49,18 @@ function startDesiredMusic(): void {
 
   if (!currentMusic || currentSource !== desiredMusic.source) {
     currentMusic?.pause();
-    currentMusic = new Audio(desiredMusic.source);
+    currentMusic = new Audio();
     currentSource = desiredMusic.source;
     currentMusic.preload = "auto";
+    currentMusic.src = desiredMusic.source;
   }
 
   currentMusic.loop = desiredMusic.loop;
   currentMusic.volume = desiredMusic.volume;
-  void currentMusic.play().then(removeUnlockListeners).catch(installUnlockListeners);
+  installUnlockListeners();
+  void currentMusic.play().then(removeUnlockListeners).catch(() => {
+    // Autoplay is expected to fail before a user gesture; the listeners are already armed.
+  });
 }
 
 function retryMusic(): void {
