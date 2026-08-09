@@ -1,0 +1,26 @@
+{
+  "name": "ironbound-tactics",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c yellow,cyan \"npm run dev -w @ironbound/server\" \"npm run dev -w @ironbound/web\"",
+    "dev:web": "npm run dev -w @ironbound/web",
+    "dev:server": "npm run dev -w @ironbound/server",
+    "build": "npm run build --workspaces --if-present",
+    "check": "npm run check --workspaces --if-present",
+    "test": "npm run test -w @ironbound/game",
+    "smoke:multiplayer": "node scripts/smoke-multiplayer.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

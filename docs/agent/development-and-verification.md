@@ -1,0 +1,65 @@
+# Разработка, проверка и грабли
+
+## Окружение и команды
+
+Требуется Node.js 22+.
+
+```bash
+npm install
+npm run dev
+npm run check
+npm test
+npm run build
+npm run smoke:multiplayer
+```
+
+Адреса разработки:
+
+- web: `http://localhost:5173`;
+- server health: `http://localhost:8787/health`;
+- WebSocket: `ws://localhost:8787/ws`.
+
+Точечные проверки:
+
+```bash
+npm run check -w @ironbound/web
+npm run check -w @ironbound/server
+npm run test -w @ironbound/game
+npm run build -w @ironbound/web
+```
+
+## Минимум проверки по типу изменения
+
+- CSS/UI: web check, production build, визуальная проверка lobby и `?demo=battle` на desktop и узком viewport.
+- Движок/контент: game tests + root check; при изменении баланса проверить corridor тест.
+- Протокол/server: game tests, server check, `smoke:multiplayer`.
+- Assets/audio: web build и убедиться, что Vite включил ожидаемые файлы в `dist/assets`.
+- Горячие клавиши: проверить физические клавиши в EN и RU layout и убедиться, что input/modal их блокируют.
+
+## Раздельный деплой
+
+Web получает WebSocket URL во время build через `VITE_WS_URL`. Если переменная отсутствует, клиент использует `/ws` на текущем host. Для HTTPS-клиента нужен `wss://`.
+
+Server использует `PORT` (по умолчанию 8787) и `ALLOWED_ORIGINS`. В production allowlist обязателен. Docker entrypoints находятся в `Dockerfile.web` и `Dockerfile.server`.
+
+## Известные грабли
+
+- PowerShell без явной UTF-8 настройки иногда показывает русский UTF-8 как mojibake. Не «исправлять кодировку» по одному такому выводу; читать через `Get-Content -Encoding utf8` или проверять файл другим инструментом.
+- `apps/web/dist` генерируется Vite. Не править и не использовать старый hashed CSS/JS как источник истины.
+- В sandbox Vite/esbuild иногда не может прочитать `vite.config.ts` (`Access is denied`); повтор production build с разрешённым запуском вне sandbox.
+- Headless Chrome `--dump-dom` может зависнуть из-за активных Audio/WebSocket handles даже с `--disable-audio-output`. Не оставлять preview/Chrome процессы и временные профили; для надёжного UI smoke лучше Playwright или обычный browser session.
+- Browser autoplay требует жеста пользователя; см. `assets-and-audio.md`.
+- Не использовать `transition: transform` одновременно для движения, flip и bobbing на одном DOM-узле — разделять wrappers.
+- Не полагаться только на React state для блокировки двойной online-команды; сохранять синхронные refs в session hook.
+- В CSS `background-position` процентов спрайт-листа не равен простому отрицательному смещению кадров.
+
+## Гигиена изменений
+
+- Сначала искать через `rg`/`rg --files`.
+- Не трогать пользовательские несвязанные изменения.
+- Новые файлы и устойчивые решения отражать в тематических agent-docs.
+- Перед финалом проверять отсутствие системных диалогов:
+
+```bash
+rg -n "window\.(confirm|alert|prompt)" apps/web/src
+```
