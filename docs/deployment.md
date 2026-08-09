@@ -104,7 +104,9 @@ git push -u origin master
 
 Если GitHub-репозиторий уже содержит коммиты, сначала аккуратно объедините истории; не используйте force push вслепую.
 
-На GitHub откройте `Settings → Pages → Build and deployment → Source` и выберите `GitHub Actions`. После следующего push workflow `Deploy web to GitHub Pages` соберёт и опубликует сайт. Ручной запуск доступен на вкладке `Actions` через `Run workflow`.
+На GitHub откройте `Settings → Pages → Build and deployment → Source` и выберите именно `GitHub Actions`, а не `Deploy from a branch`. После следующего push workflow `Deploy web to GitHub Pages` соберёт и опубликует сайт. Ручной запуск доступен на вкладке `Actions` через `Run workflow`.
+
+Если по адресу Pages показывается оформленный `README.md`, значит активен Jekyll-деплой из ветки. Если при этом workflow падает на `Configure GitHub Pages` с `Get Pages site failed`, переключите Source на `GitHub Actions` и перезапустите упавший workflow через `Re-run all jobs` либо сделайте новый push.
 
 До онлайн-теста убедитесь, что `/etc/ironbound-server.env` на VPS содержит origin Pages без пути:
 
