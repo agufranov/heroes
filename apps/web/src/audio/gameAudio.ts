@@ -31,9 +31,10 @@ let desiredMusic: MusicRequest | null = null;
 let currentMusic: HTMLAudioElement | null = null;
 let currentSource: string | null = null;
 let menuPreparation: Promise<void> | null = null;
-let windowsErrorEffect: HTMLAudioElement | null = null;
+let effectsContext: AudioContext | null = null;
+let windowsErrorBuffer: AudioBuffer | null = null;
 let windowsErrorPreparation: Promise<void> | null = null;
-let currentEffect: HTMLAudioElement | null = null;
+let currentEffect: AudioBufferSourceNode | null = null;
 let effectGeneration = 0;
 let volumeRampId: number | null = null;
 let muted = typeof window !== "undefined" && window.localStorage.getItem(MUTE_KEY) === "true";
@@ -63,15 +64,9 @@ function ensureMusicElement(source: string): HTMLAudioElement {
   return currentMusic;
 }
 
-function ensureWindowsErrorElement(): HTMLAudioElement {
-  if (!windowsErrorEffect) {
-    windowsErrorEffect = new Audio();
-    windowsErrorEffect.crossOrigin = "anonymous";
-    windowsErrorEffect.preload = "auto";
-    windowsErrorEffect.src = windowsError;
-    windowsErrorEffect.volume = 0.9;
-  }
-  return windowsErrorEffect;
+function ensureEffectsContext(): AudioContext {
+  if (!effectsContext) effectsContext = new AudioContext();
+  return effectsContext;
 }
 
 function rampMusicVolume(target: number, duration: number): void {
@@ -147,30 +142,29 @@ export function prepareMenuTheme(): Promise<void> {
 }
 
 export function prepareWindowsError(): Promise<void> {
-  if (typeof Audio === "undefined") return Promise.resolve();
-  const effect = ensureWindowsErrorElement();
-  if (effect.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
+  if (typeof AudioContext === "undefined") return Promise.reject(new Error("Web Audio is not available."));
+  if (windowsErrorBuffer) return Promise.resolve();
   if (windowsErrorPreparation) return windowsErrorPreparation;
 
-  windowsErrorPreparation = new Promise<void>((resolve, reject) => {
-    const cleanup = () => {
-      effect.removeEventListener("canplay", handleReady);
-      effect.removeEventListener("error", handleError);
-    };
-    const handleReady = () => {
-      cleanup();
-      resolve();
-    };
-    const handleError = () => {
-      cleanup();
+  windowsErrorPreparation = (async () => {
+    try {
+      const response = await fetch(windowsError);
+      if (!response.ok) throw new Error(`Windows error effect request failed: ${response.status}`);
+      const encodedAudio = await response.arrayBuffer();
+      windowsErrorBuffer = await ensureEffectsContext().decodeAudioData(encodedAudio);
+    } catch (error) {
       windowsErrorPreparation = null;
-      reject(new Error("Windows error effect could not be loaded."));
-    };
-    effect.addEventListener("canplay", handleReady, { once: true });
-    effect.addEventListener("error", handleError, { once: true });
-    effect.load();
-  });
+      throw error;
+    }
+  })();
   return windowsErrorPreparation;
+}
+
+export async function unlockPreparedWindowsError(): Promise<void> {
+  if (!windowsErrorBuffer) throw new Error("Windows error effect is not prepared.");
+  const context = ensureEffectsContext();
+  if (context.state === "suspended") await context.resume();
+  if (context.state !== "running") throw new Error(`Web Audio context is ${context.state}.`);
 }
 
 export async function startPreparedMenuTheme(): Promise<void> {
@@ -184,16 +178,11 @@ export async function startPreparedMenuTheme(): Promise<void> {
 }
 
 export function playWindowsError(): void {
-  if (muted || typeof Audio === "undefined") return;
+  if (muted || !windowsErrorBuffer || !effectsContext) return;
 
   const generation = ++effectGeneration;
-  currentEffect?.pause();
+  try { currentEffect?.stop(); } catch { /* The previous one-shot has already ended. */ }
   rampMusicVolume((desiredMusic?.volume ?? 0.42) * 0.18, 180);
-
-  const effect = ensureWindowsErrorElement();
-  effect.pause();
-  effect.currentTime = 0;
-  currentEffect = effect;
 
   const finish = () => {
     if (generation !== effectGeneration) return;
@@ -201,9 +190,24 @@ export function playWindowsError(): void {
     if (!muted) rampMusicVolume(desiredMusic?.volume ?? 0.42, 420);
   };
 
-  effect.addEventListener("ended", finish, { once: true });
-  effect.addEventListener("error", finish, { once: true });
-  void effect.play().catch(finish);
+  const startEffect = () => {
+    if (!windowsErrorBuffer || !effectsContext || generation !== effectGeneration) return;
+    const source = effectsContext.createBufferSource();
+    const gain = effectsContext.createGain();
+    source.buffer = windowsErrorBuffer;
+    gain.gain.value = 0.9;
+    source.connect(gain).connect(effectsContext.destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      finish();
+    };
+    currentEffect = source;
+    source.start(0);
+  };
+
+  if (effectsContext.state === "running") startEffect();
+  else void effectsContext.resume().then(startEffect).catch(finish);
 }
 
 export function playCombatTheme(): void {
@@ -228,7 +232,7 @@ export function setAudioMuted(nextMuted: boolean): void {
   if (typeof window !== "undefined") window.localStorage.setItem(MUTE_KEY, String(muted));
   if (muted) {
     effectGeneration += 1;
-    currentEffect?.pause();
+    try { currentEffect?.stop(); } catch { /* The one-shot may already be stopped. */ }
     currentEffect = null;
     currentMusic?.pause();
     removeUnlockListeners();
