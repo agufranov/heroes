@@ -1,26 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Swords, Volume2 } from "lucide-react";
+import { LoaderCircle, Swords } from "lucide-react";
 import { prepareMenuTheme, startPreparedMenuTheme } from "./audio/gameAudio";
 import { Battle } from "./components/Battle";
 import { Lobby } from "./components/Lobby";
 import { useGameSession } from "./hooks/useGameSession";
 
-type AudioGateState = "loading" | "ready" | "starting" | "error";
-
 function AudioGate({ onStarted }: { onStarted: () => void }) {
-  const [state, setState] = useState<AudioGateState>("loading");
+  useEffect(() => {
+    let active = true;
 
-  const prepare = () => {
-    setState("loading");
-    void prepareMenuTheme().then(() => setState("ready")).catch(() => setState("error"));
-  };
+    const startGame = async () => {
+      try {
+        await prepareMenuTheme();
+        await startPreparedMenuTheme();
+      } catch {
+        // Loading or autoplay can be blocked by the browser. The lobby audio
+        // controller will retry playback on the first user interaction.
+      } finally {
+        if (active) onStarted();
+      }
+    };
 
-  useEffect(prepare, []);
-
-  const start = () => {
-    setState("starting");
-    void startPreparedMenuTheme().then(onStarted).catch(() => setState("error"));
-  };
+    void startGame();
+    return () => { active = false; };
+  }, [onStarted]);
 
   return (
     <main className="audio-gate">
@@ -28,32 +31,11 @@ function AudioGate({ onStarted }: { onStarted: () => void }) {
         <span className="audio-gate__sigil"><Swords size={34} /></span>
         <p>IRONBOUND · TACTICAL DUELS</p>
         <h1>Знамёна ждут</h1>
-        {state === "loading" && (
-          <div className="audio-gate__status" role="status">
-            <LoaderCircle className="audio-gate__spinner" size={24} />
-            <span>Готовим музыку…</span>
-          </div>
-        )}
-        {state === "ready" && (
-          <button className="button button--primary audio-gate__start" onClick={start}>
-            <Volume2 size={22} />
-            Войти с музыкой
-          </button>
-        )}
-        {state === "starting" && (
-          <div className="audio-gate__status" role="status">
-            <LoaderCircle className="audio-gate__spinner" size={24} />
-            <span>Начинаем…</span>
-          </div>
-        )}
-        {state === "error" && (
-          <div className="audio-gate__error" role="alert">
-            <span>Музыка не загрузилась.</span>
-            <button className="button button--primary" onClick={prepare}>Повторить</button>
-            <button className="text-button" onClick={onStarted}>Продолжить без музыки</button>
-          </div>
-        )}
-        <small>Игра откроется только когда тема будет готова к немедленному запуску.</small>
+        <div className="audio-gate__status" role="status">
+          <LoaderCircle className="audio-gate__spinner" size={24} />
+          <span>Подготавливаем игру…</span>
+        </div>
+        <small>Собираем армии и поднимаем знамёна.</small>
       </div>
     </main>
   );
@@ -107,5 +89,6 @@ function GameApp() {
 
 export default function App() {
   const [audioStarted, setAudioStarted] = useState(false);
-  return audioStarted ? <GameApp /> : <AudioGate onStarted={() => setAudioStarted(true)} />;
+  const enterGame = useRef(() => setAudioStarted(true)).current;
+  return audioStarted ? <GameApp /> : <AudioGate onStarted={enterGame} />;
 }
