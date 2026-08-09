@@ -33,6 +33,7 @@ let currentSource: string | null = null;
 let menuPreparation: Promise<void> | null = null;
 let effectsContext: AudioContext | null = null;
 let windowsErrorBuffer: AudioBuffer | null = null;
+let windowsErrorStartOffset = 0;
 let windowsErrorPreparation: Promise<void> | null = null;
 let currentEffect: AudioBufferSourceNode | null = null;
 let effectGeneration = 0;
@@ -65,8 +66,44 @@ function ensureMusicElement(source: string): HTMLAudioElement {
 }
 
 function ensureEffectsContext(): AudioContext {
-  if (!effectsContext) effectsContext = new AudioContext();
+  if (!effectsContext) effectsContext = new AudioContext({ latencyHint: "interactive" });
   return effectsContext;
+}
+
+function findAudibleStart(buffer: AudioBuffer): number {
+  const threshold = 0.003;
+  const sustainedFrames = Math.max(1, Math.floor(buffer.sampleRate * 0.002));
+  let audibleRun = 0;
+
+  for (let frame = 0; frame < buffer.length; frame += 1) {
+    let amplitude = 0;
+    for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+      amplitude = Math.max(amplitude, Math.abs(buffer.getChannelData(channel)[frame]!));
+    }
+    audibleRun = amplitude >= threshold ? audibleRun + 1 : 0;
+    if (audibleRun >= sustainedFrames) {
+      const firstAudibleFrame = frame - sustainedFrames + 1;
+      return Math.max(0, firstAudibleFrame / buffer.sampleRate - 0.008);
+    }
+  }
+
+  return 0;
+}
+
+function warmEffectsOutput(context: AudioContext): void {
+  const frameCount = Math.max(1, Math.floor(context.sampleRate * 0.04));
+  const buffer = context.createBuffer(1, frameCount, context.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let frame = 0; frame < frameCount; frame += 1) {
+    samples[frame] = Math.sin(2 * Math.PI * 440 * frame / context.sampleRate);
+  }
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  source.buffer = buffer;
+  gain.gain.value = 0.00001;
+  source.connect(gain).connect(context.destination);
+  source.onended = () => { source.disconnect(); gain.disconnect(); };
+  source.start(0);
 }
 
 function rampMusicVolume(target: number, duration: number): void {
@@ -152,6 +189,7 @@ export function prepareWindowsError(): Promise<void> {
       if (!response.ok) throw new Error(`Windows error effect request failed: ${response.status}`);
       const encodedAudio = await response.arrayBuffer();
       windowsErrorBuffer = await ensureEffectsContext().decodeAudioData(encodedAudio);
+      windowsErrorStartOffset = findAudibleStart(windowsErrorBuffer);
     } catch (error) {
       windowsErrorPreparation = null;
       throw error;
@@ -163,6 +201,7 @@ export function prepareWindowsError(): Promise<void> {
 export async function unlockPreparedWindowsError(): Promise<void> {
   if (!windowsErrorBuffer) throw new Error("Windows error effect is not prepared.");
   const context = ensureEffectsContext();
+  warmEffectsOutput(context);
   if (context.state === "suspended") await context.resume();
   if (context.state !== "running") throw new Error(`Web Audio context is ${context.state}.`);
 }
@@ -203,11 +242,11 @@ export function playWindowsError(): void {
       finish();
     };
     currentEffect = source;
-    source.start(0);
+    source.start(0, windowsErrorStartOffset);
   };
 
-  if (effectsContext.state === "running") startEffect();
-  else void effectsContext.resume().then(startEffect).catch(finish);
+  startEffect();
+  if (effectsContext.state !== "running") void effectsContext.resume().catch(finish);
 }
 
 export function playCombatTheme(): void {
