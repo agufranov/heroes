@@ -52,6 +52,8 @@ GitHub Pages разворачивается workflow `.github/workflows/deploy-p
 - `apps/web/dist` генерируется Vite. Не править и не использовать старый hashed CSS/JS как источник истины.
 - В sandbox Vite/esbuild иногда не может прочитать `vite.config.ts` (`Access is denied`); повтор production build с разрешённым запуском вне sandbox.
 - На Ubuntu сторонний Docker APT source со старым или отсутствующим ключом (`NO_PUBKEY`) блокирует весь `apt update`, включая bootstrap Ironbound. Восстановление через актуальные `/etc/apt/keyrings/docker.asc` и `docker.sources`, а также безопасное отключение старого `docker.list`, описано в `docs/deployment.md`.
+- После `systemctl restart` Node может ещё не слушать порт, хотя unit уже имеет статус `active`. Deployment health-check обязан ждать готовности с повторами и при таймауте печатать `systemctl status` и последние записи journal; одиночный немедленный `curl` даёт ложный провал.
+- Windows PowerShell 5.1 может читать UTF-8 `.ps1` без BOM как ANSI, поэтому сообщения непосредственно в `deploy-server.ps1` оставлены ASCII, а кодировка native-команд явно переключается на UTF-8.
 - Headless Chrome `--dump-dom` может зависнуть из-за активных Audio/WebSocket handles даже с `--disable-audio-output`. Не оставлять preview/Chrome процессы и временные профили; для надёжного UI smoke лучше Playwright или обычный browser session.
 - Browser autoplay требует жеста пользователя; см. `assets-and-audio.md`.
 - Не использовать `transition: transform` одновременно для движения, flip и bobbing на одном DOM-узле — разделять wrappers.
