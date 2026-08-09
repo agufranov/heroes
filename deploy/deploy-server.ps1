@@ -42,6 +42,7 @@ sudo systemctl --no-pager --full status ironbound-server.service
 curl --fail --silent --show-error http://127.0.0.1:8787/health
 rm -rf -- '$remoteStage'
 "@
+    $activate = $activate.Replace("`r`n", "`n")
     Invoke-Checked { ssh -t $Server $activate } "Не удалось активировать release на сервере."
 
     try {
