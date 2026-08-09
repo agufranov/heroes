@@ -42,9 +42,9 @@ Web получает WebSocket URL во время build через `VITE_WS_URL
 
 Server использует `HOST` (по умолчанию `0.0.0.0`), `PORT` (по умолчанию 8787) и `ALLOWED_ORIGINS`. В production allowlist обязателен. Docker entrypoints находятся в `Dockerfile.web` и `Dockerfile.server`.
 
-Production server на `denizoglu.online` работает как один systemd-процесс за nginx. Публичные endpoints — `/heroes-server/health` и `/heroes-server/ws`, nginx снимает этот prefix перед проксированием на `127.0.0.1:8787`. Первый запуск описан в `deploy/server/bootstrap.sh`, повторная выкладка — в `deploy/deploy-server.ps1`, пользовательская инструкция — в `docs/deployment.md`. Для GitHub Pages в `ALLOWED_ORIGINS` указывается origin `https://GITHUB_USER.github.io` без пути репозитория.
+Production server на `denizoglu.online` работает как один systemd-процесс за nginx. Канонические публичные endpoints — `/heroes-backend/`, `/heroes-backend/health` и `/heroes-backend/ws`; nginx снимает prefix перед проксированием на `127.0.0.1:8787`. Старый `/heroes-server/ws` временно сохраняется для уже собранных клиентов. Первый запуск описан в `deploy/server/bootstrap.sh`, повторная выкладка — в `deploy/deploy-server.ps1`, пользовательская инструкция — в `docs/deployment.md`. Повторный deploy обновляет и проверяет nginx snippet, а при невалидной конфигурации восстанавливает предыдущий файл. Для GitHub Pages в `ALLOWED_ORIGINS` указывается origin `https://GITHUB_USER.github.io` без пути репозитория.
 
-GitHub Pages разворачивается workflow `.github/workflows/deploy-pages.yml` при push в `main`/`master` или вручную. Workflow получает base path из `actions/configure-pages`, передаёт его Vite через `--base`, задаёт production WebSocket `wss://denizoglu.online/heroes-server/ws` и публикует только сгенерированный `apps/web/dist`; сам `dist` в Git не добавляется.
+GitHub Pages разворачивается workflow `.github/workflows/deploy-pages.yml` при push в `main`/`master` или вручную. Workflow получает base path из `actions/configure-pages`, передаёт его Vite через `--base`, задаёт production WebSocket `wss://denizoglu.online/heroes-backend/ws` и публикует только сгенерированный `apps/web/dist`; сам `dist` в Git не добавляется.
 
 ## Известные грабли
 

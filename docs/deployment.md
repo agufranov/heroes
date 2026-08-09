@@ -4,8 +4,9 @@
 
 Публичные адреса:
 
-- health-check: `https://denizoglu.online/heroes-server/health`;
-- WebSocket: `wss://denizoglu.online/heroes-server/ws`.
+- backend status: `https://denizoglu.online/heroes-backend/`;
+- health-check: `https://denizoglu.online/heroes-backend/health`;
+- WebSocket: `wss://denizoglu.online/heroes-backend/ws`.
 
 Node-процесс слушает только порт `8787`; извне к нему обращается nginx. Состояние матчей хранится в памяти, поэтому при каждом рестарте активные матчи теряются.
 
@@ -83,7 +84,7 @@ powershell -ExecutionPolicy Bypass -File deploy/deploy-server.ps1
 sudo systemctl status ironbound-server
 sudo journalctl -u ironbound-server -n 100 --no-pager
 curl http://127.0.0.1:8787/health
-curl https://denizoglu.online/heroes-server/health
+curl https://denizoglu.online/heroes-backend/health
 ```
 
 ## Клиент на GitHub Pages
@@ -92,7 +93,7 @@ Workflow `.github/workflows/deploy-pages.yml` автоматически:
 
 - запускается при push в `main` или `master`, а также вручную;
 - берёт правильный base path из настроек Pages, поэтому работает и для `GITHUB_USER.github.io`, и для обычного репозитория `GITHUB_USER.github.io/REPOSITORY/`;
-- собирает клиент с `VITE_WS_URL=wss://denizoglu.online/heroes-server/ws`;
+- собирает клиент с `VITE_WS_URL=wss://denizoglu.online/heroes-backend/ws`;
 - публикует `apps/web/dist` через официальный Pages artifact/deploy flow.
 
 В этом локальном репозитории remote пока не настроен. Создайте пустой GitHub-репозиторий, затем привяжите и отправьте текущую ветку (замените placeholders):
@@ -120,4 +121,4 @@ ALLOWED_ORIGINS=https://GITHUB_USER.github.io
 sudo systemctl restart ironbound-server
 ```
 
-Проверьте в браузере страницу Pages и дважды запустите «Найти соперника» в разных вкладках. В DevTools WebSocket должен подключаться к `wss://denizoglu.online/heroes-server/ws` без ошибки `403`.
+Проверьте в браузере страницу Pages и дважды запустите «Найти соперника» в разных вкладках. В DevTools WebSocket должен подключаться к `wss://denizoglu.online/heroes-backend/ws` без ошибки `403`.
