@@ -11,8 +11,10 @@ interface LobbyProps {
   waiting: boolean;
   cdInserted: boolean;
   cdErrorOpen: boolean;
+  cdPromptShown: boolean;
   onCdInsertedChange: (inserted: boolean) => void;
   onCdErrorOpenChange: (open: boolean) => void;
+  onCdPromptShown: (shown: boolean) => void;
   onPractice: (armyId: string, playerName: string) => void;
   onOnline: (armyId: string, playerName: string) => void;
   onCancelQueue: () => void;
@@ -62,10 +64,11 @@ function RosterRow({ army, index }: { army: ArmyPreset; index: number }) {
   );
 }
 
-export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsertedChange, onCdErrorOpenChange, onPractice, onOnline, onCancelQueue }: LobbyProps) {
+export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, cdPromptShown, onCdInsertedChange, onCdErrorOpenChange, onCdPromptShown, onPractice, onOnline, onCancelQueue }: LobbyProps) {
   const [audioMuted, toggleAudio] = useAudioMuted();
   const [selectedId, setSelectedId] = useState(ARMIES[0]!.id);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem("ironbound.player-name") || "Странник");
+  const [pendingStart, setPendingStart] = useState<"practice" | "online" | null>(null);
   const selected = ARMIES.find((army) => army.id === selectedId)!;
   const power = armyPower(selected);
   const averagePower = useMemo(() => ARMIES.reduce((sum, army) => sum + armyPower(army), 0) / ARMIES.length, []);
@@ -86,18 +89,34 @@ export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsert
     return cleanName;
   };
 
-  const showCdError = () => {
+  const showCdError = (intent: "practice" | "online") => {
+    setPendingStart(intent);
+    onCdPromptShown(true);
     onCdErrorOpenChange(true);
   };
 
   const startPractice = () => {
-    if (!cdInserted) { showCdError(); return; }
+    if (!cdPromptShown || !cdInserted) { showCdError("practice"); return; }
     onPractice(selected.id, saveName());
   };
 
   const startOnline = () => {
-    if (!cdInserted) { showCdError(); return; }
+    if (!cdPromptShown || !cdInserted) { showCdError("online"); return; }
     onOnline(selected.id, saveName());
+  };
+
+  const insertCdAndContinue = () => {
+    const intent = pendingStart;
+    onCdInsertedChange(true);
+    onCdErrorOpenChange(false);
+    setPendingStart(null);
+    if (intent === "practice") onPractice(selected.id, saveName());
+    else if (intent === "online" && connection === "online") onOnline(selected.id, saveName());
+  };
+
+  const cancelCdPrompt = () => {
+    setPendingStart(null);
+    onCdErrorOpenChange(false);
   };
 
   return (
@@ -224,8 +243,8 @@ export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsert
       )}
       <WindowsErrorDialog
         open={cdErrorOpen}
-        onInsert={() => { onCdInsertedChange(true); onCdErrorOpenChange(false); }}
-        onCancel={() => onCdErrorOpenChange(false)}
+        onInsert={insertCdAndContinue}
+        onCancel={cancelCdPrompt}
       />
     </main>
   );

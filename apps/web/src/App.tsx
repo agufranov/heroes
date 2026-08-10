@@ -57,7 +57,8 @@ function GameApp() {
   const game = useGameSession();
   const demoStarted = useRef(false);
   const [cdInserted, setCdInserted] = useState(false);
-  const [cdErrorOpen, setCdErrorOpen] = useState(true);
+  const [cdErrorOpen, setCdErrorOpen] = useState(false);
+  const [cdPromptShown, setCdPromptShown] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -95,8 +96,10 @@ function GameApp() {
           waiting={game.waiting}
           cdInserted={cdInserted}
           cdErrorOpen={cdErrorOpen}
+          cdPromptShown={cdPromptShown}
           onCdInsertedChange={setCdInserted}
           onCdErrorOpenChange={setCdErrorOpen}
+          onCdPromptShown={setCdPromptShown}
           onPractice={game.startPractice}
           onOnline={game.startOnline}
           onCancelQueue={game.cancelQueue}
