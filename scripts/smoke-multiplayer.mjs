@@ -4,6 +4,7 @@ const url = process.env.IRONBOUND_WS_URL ?? "ws://127.0.0.1:8787/ws";
 const clients = [];
 let started = false;
 let confirmations = 0;
+let chatConfirmations = 0;
 
 const timeout = setTimeout(() => fail(new Error("multiplayer smoke test timed out")), 8_000);
 
@@ -20,6 +21,12 @@ function maybeAct() {
   const state = clients[0].battle.state;
   const active = state.stacks.find((stack) => stack.id === state.activeStackId);
   const actor = clients.find((client) => client.battle.side === active.side);
+  clients[0].socket.send(JSON.stringify({
+    type: "battle.chat.send",
+    matchId: clients[0].battle.matchId,
+    requestId: "smoke-chat-1",
+    text: "Проверка боевого чата",
+  }));
   actor.socket.send(JSON.stringify({
     type: "battle.command",
     matchId: actor.battle.matchId,
@@ -27,6 +34,13 @@ function maybeAct() {
     expectedRevision: state.revision,
     command: { type: "DEFEND", stackId: active.id },
   }));
+}
+
+function maybeFinish() {
+  if (confirmations !== 2 || chatConfirmations !== 2) return;
+  clearTimeout(timeout);
+  for (const item of clients) item.socket.close();
+  console.log("multiplayer smoke test passed: matchmaking + authoritative command + battle chat broadcast");
 }
 
 for (let index = 0; index < 2; index += 1) {
@@ -44,12 +58,14 @@ for (let index = 0; index < 2; index += 1) {
     } else if (message.type === "battle.state") {
       if (message.state.revision !== 1 || message.acceptedRequestId !== "smoke-command-1") return fail(new Error("unexpected authoritative state"));
       confirmations += 1;
-      if (confirmations === 2) {
-        clearTimeout(timeout);
-        for (const item of clients) item.socket.close();
-        console.log("multiplayer smoke test passed: matchmaking + authoritative command + broadcast");
-      }
+      maybeFinish();
+    } else if (message.type === "battle.chat") {
+      if (message.message.text !== "Проверка боевого чата" || message.message.senderName !== "Smoke 1") return fail(new Error("unexpected battle chat message"));
+      chatConfirmations += 1;
+      maybeFinish();
     } else if (message.type === "battle.rejected") {
+      fail(new Error(`${message.code}: ${message.message}`));
+    } else if (message.type === "battle.chat.rejected") {
       fail(new Error(`${message.code}: ${message.message}`));
     }
   });

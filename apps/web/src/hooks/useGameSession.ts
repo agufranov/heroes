@@ -10,6 +10,7 @@ import {
   getReachableHexes,
   hexDistance,
   type BattleCommand,
+  type BattleChatMessage,
   type BattleEvent,
   type BattleState,
   type ClientMessage,
@@ -62,6 +63,7 @@ export function useGameSession() {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [lastEvents, setLastEvents] = useState<BattleEvent[]>([]);
+  const [chatMessages, setChatMessages] = useState<BattleChatMessage[]>([]);
   const [opponentConnected, setOpponentConnected] = useState(true);
   const socketRef = useRef<WebSocket | null>(null);
   const welcomeRef = useRef(false);
@@ -99,6 +101,7 @@ export function useGameSession() {
       setMatchId(message.matchId);
       setPending(false);
       setOpponentConnected(true);
+      setChatMessages(message.chat ?? []);
       queuedRequestRef.current = null;
     } else if (message.type === "battle.state") {
       battleRef.current = message.state;
@@ -113,6 +116,10 @@ export function useGameSession() {
       }
       pendingRef.current = false;
       setPending(false);
+      setNotice(message.message);
+    } else if (message.type === "battle.chat") {
+      setChatMessages((current) => current.some((item) => item.id === message.message.id) ? current : [...current, message.message].slice(-100));
+    } else if (message.type === "battle.chat.rejected") {
       setNotice(message.message);
     } else if (message.type === "opponent.connection") {
       setOpponentConnected(message.connected);
@@ -184,6 +191,7 @@ export function useGameSession() {
     setBattle(state);
     setPending(false);
     setLastEvents([]);
+    setChatMessages([]);
     setNotice("Тренировочный бой начался.");
   }, []);
 
@@ -230,6 +238,29 @@ export function useGameSession() {
     return true;
   }, [matchId, mode, side]);
 
+  const sendChat = useCallback((text: string) => {
+    const cleanText = text.replace(/\s+/g, " ").trim().slice(0, 280);
+    const current = battleRef.current;
+    if (!current || !cleanText) return false;
+    if (mode === "practice") {
+      setChatMessages((messages) => [...messages, {
+        id: crypto.randomUUID(),
+        side,
+        senderName: current.players[side].name,
+        text: cleanText,
+        sentAt: Date.now(),
+      }].slice(-100));
+      return true;
+    }
+    if (!matchId || socketRef.current?.readyState !== WebSocket.OPEN) {
+      setNotice("Нет связи с сервером. Сообщение не отправлено.");
+      return false;
+    }
+    const message: ClientMessage = { type: "battle.chat.send", matchId, requestId: crypto.randomUUID(), text: cleanText };
+    socketRef.current.send(JSON.stringify(message));
+    return true;
+  }, [matchId, mode, side]);
+
   const leaveBattle = useCallback(() => {
     battleRef.current = null;
     pendingRef.current = false;
@@ -239,6 +270,7 @@ export function useGameSession() {
     setPending(false);
     setMatchId(null);
     setLastEvents([]);
+    setChatMessages([]);
     if (mode === "online") {
       localStorage.removeItem(RESUME_KEY);
       window.location.reload();
@@ -256,11 +288,13 @@ export function useGameSession() {
     pending,
     notice,
     lastEvents,
+    chatMessages,
     opponentConnected,
     startPractice,
     startOnline,
     cancelQueue,
     dispatch,
+    sendChat,
     leaveBattle,
     clearNotice,
   };

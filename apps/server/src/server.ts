@@ -6,6 +6,7 @@ import {
   applyCommand,
   createBattle,
   isBattleCommand,
+  type BattleChatMessage,
   type BattleState,
   type ClientMessage,
   type ServerMessage,
@@ -40,6 +41,8 @@ interface Match {
   state: BattleState;
   players: Record<Side, string>;
   processed: Map<string, ServerMessage>;
+  chat: BattleChatMessage[];
+  processedChat: Map<string, BattleChatMessage>;
 }
 
 const sessions = new Map<string, Session>();
@@ -79,7 +82,7 @@ function attachSession(socket: LiveSocket, requestedToken?: string): Session {
   if (session.matchId && session.side) {
     const match = matches.get(session.matchId);
     if (match) {
-      send(socket, { type: "battle.started", matchId: match.id, side: session.side, state: match.state });
+      send(socket, { type: "battle.started", matchId: match.id, side: session.side, state: match.state, chat: match.chat });
       const opponent = sessions.get(match.players[session.side === "blue" ? "red" : "blue"]);
       send(opponent?.socket, { type: "opponent.connection", connected: true });
     }
@@ -111,14 +114,47 @@ function startMatch(blue: Session, red: Session): void {
     redName: red.name,
     seed: randomInt(1, 0x7fffffff),
   });
-  const match: Match = { id, state, players: { blue: blue.token, red: red.token }, processed: new Map() };
+  const match: Match = { id, state, players: { blue: blue.token, red: red.token }, processed: new Map(), chat: [], processedChat: new Map() };
   matches.set(id, match);
   blue.matchId = id;
   blue.side = "blue";
   red.matchId = id;
   red.side = "red";
-  send(blue.socket, { type: "battle.started", matchId: id, side: "blue", state });
-  send(red.socket, { type: "battle.started", matchId: id, side: "red", state });
+  send(blue.socket, { type: "battle.started", matchId: id, side: "blue", state, chat: [] });
+  send(red.socket, { type: "battle.started", matchId: id, side: "red", state, chat: [] });
+}
+
+function handleBattleChat(session: Session, message: Extract<ClientMessage, { type: "battle.chat.send" }>): void {
+  const rejectChat = (code: string, error: string) => send(session.socket, { type: "battle.chat.rejected", requestId: message.requestId, code, message: error });
+  const match = matches.get(message.matchId);
+  if (!match || session.matchId !== match.id || !session.side || match.players[session.side] !== session.token) {
+    rejectChat("NOT_IN_MATCH", "Чат боя недоступен для этой сессии.");
+    return;
+  }
+  const duplicate = match.processedChat.get(message.requestId);
+  if (duplicate) {
+    send(session.socket, { type: "battle.chat", matchId: match.id, message: duplicate });
+    return;
+  }
+  const text = typeof message.text === "string" ? message.text.replace(/\s+/g, " ").trim() : "";
+  if (!text || text.length > 280) {
+    rejectChat("INVALID_CHAT_MESSAGE", "Сообщение должно содержать от 1 до 280 символов.");
+    return;
+  }
+  const chatMessage: BattleChatMessage = {
+    id: randomUUID(),
+    side: session.side,
+    senderName: match.state.players[session.side].name,
+    text,
+    sentAt: Date.now(),
+  };
+  match.chat.push(chatMessage);
+  if (match.chat.length > 100) match.chat.shift();
+  match.processedChat.set(message.requestId, chatMessage);
+  if (match.processedChat.size > 100) match.processedChat.delete(match.processedChat.keys().next().value!);
+  const response: ServerMessage = { type: "battle.chat", matchId: match.id, message: chatMessage };
+  send(sessions.get(match.players.blue)?.socket, response);
+  send(sessions.get(match.players.red)?.socket, response);
 }
 
 function joinQueue(session: Session, armyId: string, playerName: string): void {
@@ -268,6 +304,12 @@ wss.on("connection", (rawSocket) => {
     } else if (message.type === "battle.command") {
       if (typeof message.matchId !== "string" || typeof message.requestId !== "string" || message.requestId.length > 80) return reject(session, "INVALID_COMMAND", "Команда имеет неверный формат.");
       handleBattleCommand(session, message);
+    } else if (message.type === "battle.chat.send") {
+      if (typeof message.matchId !== "string" || typeof message.requestId !== "string" || message.requestId.length > 80) {
+        send(socket, { type: "battle.chat.rejected", code: "INVALID_CHAT_MESSAGE", message: "Сообщение чата имеет неверный формат." });
+        return;
+      }
+      handleBattleChat(session, message);
     } else if (message.type === "ping") {
       send(socket, { type: "pong", sentAt: Number(message.sentAt) || 0, serverAt: Date.now() });
     }

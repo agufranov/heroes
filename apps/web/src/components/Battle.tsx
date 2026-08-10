@@ -12,6 +12,7 @@ import {
   hexKey,
   stackAt,
   type BattleCommand,
+  type BattleChatMessage,
   type BattleEvent,
   type BattlePlayer,
   type BattleState,
@@ -21,8 +22,8 @@ import {
   type StackState,
 } from "@ironbound/game";
 import {
-  BookOpen, ChevronLeft, CircleDot, Clock3, Flag, Heart, Hourglass, Info, Menu, MessageSquareText,
-  Shield, ShieldCheck, Sparkles, Swords, Volume2, VolumeX, Wifi, WifiOff, X, Zap,
+  BookOpen, ChevronLeft, CircleDot, Clock3, Flag, Heart, Hourglass, Info, Menu, MessagesSquare, MessageSquareText,
+  Send, Shield, ShieldCheck, Sparkles, Swords, Volume2, VolumeX, Wifi, WifiOff, X, Zap,
 } from "lucide-react";
 import battlefieldImage from "../assets/battlefield-valley.png";
 import { playBattleConclusion, playCombatTheme, stopMusic, useAudioMuted, type BattleConclusion } from "../audio/gameAudio";
@@ -38,7 +39,9 @@ interface BattleProps {
   pending: boolean;
   opponentConnected: boolean;
   lastEvents: BattleEvent[];
+  chatMessages: BattleChatMessage[];
   onCommand: (command: BattleCommand) => boolean;
+  onSendChat: (text: string) => boolean;
   onExit: () => void;
 }
 
@@ -160,13 +163,53 @@ function DetailsCard({ stack, onClose }: { stack: StackState; onClose: () => voi
   );
 }
 
-export function Battle({ battle, side, mode, connection, pending, opponentConnected, lastEvents, onCommand, onExit }: BattleProps) {
+function BattleChat({ messages, side, localOnly, onSend, onClose }: {
+  messages: BattleChatMessage[];
+  side: Side;
+  localOnly: boolean;
+  onSend: (text: string) => boolean;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const messageList = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messageList.current?.scrollTo({ top: messageList.current.scrollHeight });
+  }, [messages]);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (onSend(text)) setText("");
+  };
+
+  return (
+    <section className="battle-chat" aria-label="Чат боя">
+      <header><div><strong>ЧАТ БОЯ</strong>{localOnly && <span>локальные заметки</span>}</div><button onClick={onClose} aria-label="Закрыть чат"><X size={15} /></button></header>
+      <div ref={messageList} className="battle-chat__messages" aria-live="polite">
+        {messages.length === 0 && <p className="battle-chat__empty">Здесь пока тихо. Напишите первое сообщение.</p>}
+        {messages.map((message) => (
+          <article key={message.id} className={message.side === side ? "is-own" : ""}>
+            <div><strong>{message.senderName}</strong><time dateTime={new Date(message.sentAt).toISOString()}>{new Date(message.sentAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}</time></div>
+            <p>{message.text}</p>
+          </article>
+        ))}
+      </div>
+      <form onSubmit={submit}>
+        <input value={text} onChange={(event) => setText(event.target.value)} maxLength={280} placeholder={localOnly ? "Оставить заметку…" : "Сообщение сопернику…"} aria-label="Сообщение" />
+        <button disabled={!text.trim()} aria-label="Отправить сообщение"><Send size={18} /></button>
+      </form>
+    </section>
+  );
+}
+
+export function Battle({ battle, side, mode, connection, pending, opponentConnected, lastEvents, chatMessages, onCommand, onSendChat, onExit }: BattleProps) {
   const [hoveredHex, setHoveredHex] = useState<Hex | null>(null);
   const [hoveredStackId, setHoveredStackId] = useState<string | null>(null);
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [spellbookOpen, setSpellbookOpen] = useState(false);
   const [targetingSpell, setTargetingSpell] = useState<SpellId | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [exitIntent, setExitIntent] = useState<Extract<BattleConclusion, "retreat" | "surrender"> | null>(null);
   const requestedConclusion = useRef<Extract<BattleConclusion, "retreat" | "surrender"> | null>(null);
   const [audioMuted, toggleAudio] = useAudioMuted();
@@ -202,6 +245,8 @@ export function Battle({ battle, side, mode, connection, pending, opponentConnec
           setExitIntent(null);
           return;
         }
+        if (chatOpen) { setChatOpen(false); return; }
+        if (logOpen) { setLogOpen(false); return; }
         setSpellbookOpen(false);
         setTargetingSpell(null);
         setInspectedId(null);
@@ -227,7 +272,7 @@ export function Battle({ battle, side, mode, connection, pending, opponentConnec
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [acting, canAct, exitIntent, onCommand, spellbookOpen]);
+  }, [acting, canAct, chatOpen, exitIntent, logOpen, onCommand, spellbookOpen]);
 
   const chooseSpell = (id: SpellId) => {
     setSpellbookOpen(false);
@@ -364,13 +409,15 @@ export function Battle({ battle, side, mode, connection, pending, opponentConnec
           <button onClick={() => acting && setInspectedId(acting.id)}><Info size={21} /><span>Сведения<kbd>I / Ш</kbd></span></button>
         </div>
         <div className="dock-secondary">
-          <button className={logOpen ? "is-active" : ""} onClick={() => setLogOpen((value) => !value)}><MessageSquareText size={19} /><span>Журнал</span></button>
+          <button className={chatOpen ? "is-active" : ""} onClick={() => { setChatOpen((value) => !value); setLogOpen(false); }}><MessagesSquare size={19} /><span>Чат</span></button>
+          <button className={logOpen ? "is-active" : ""} onClick={() => { setLogOpen((value) => !value); setChatOpen(false); }}><MessageSquareText size={19} /><span>Журнал</span></button>
           <button onClick={() => setExitIntent("surrender")}><Flag size={19} /><span>Сдаться</span></button>
         </div>
       </footer>
 
       {inspected && <DetailsCard stack={inspected} onClose={() => setInspectedId(null)} />}
       {logOpen && <div className="battle-log"><div><strong>ЖУРНАЛ БОЯ</strong><button onClick={() => setLogOpen(false)}><X size={15} /></button></div>{[...battle.log].reverse().map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}</div>}
+      {chatOpen && <BattleChat messages={chatMessages} side={side} localOnly={mode === "practice"} onSend={onSendChat} onClose={() => setChatOpen(false)} />}
       {spellbookOpen && <Spellbook battle={battle} side={side} onChoose={chooseSpell} onClose={() => setSpellbookOpen(false)} />}
       <ConfirmDialog
         open={exitIntent !== null}

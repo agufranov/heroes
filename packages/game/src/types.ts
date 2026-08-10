@@ -107,6 +107,14 @@ export interface BattleState {
   log: string[];
 }
 
+export interface BattleChatMessage {
+  id: string;
+  side: Side;
+  senderName: string;
+  text: string;
+  sentAt: number;
+}
+
 export type BattleCommand =
   | { type: "MOVE"; stackId: string; to: Hex }
   | { type: "ATTACK"; stackId: string; targetId: string }
@@ -143,13 +151,14 @@ export type ClientMessage =
       expectedRevision: number;
       command: BattleCommand;
     }
+  | { type: "battle.chat.send"; matchId: string; requestId: string; text: string }
   | { type: "ping"; sentAt: number };
 
 export type ServerMessage =
   | { type: "welcome"; sessionId: string; resumeToken: string; contentVersion: string }
   | { type: "queue.waiting"; armyId: string }
   | { type: "queue.left" }
-  | { type: "battle.started"; matchId: string; side: Side; state: BattleState }
+  | { type: "battle.started"; matchId: string; side: Side; state: BattleState; chat: BattleChatMessage[] }
   | {
       type: "battle.state";
       matchId: string;
@@ -158,5 +167,7 @@ export type ServerMessage =
       acceptedRequestId: string;
     }
   | { type: "battle.rejected"; requestId?: string; code: string; message: string; state?: BattleState }
+  | { type: "battle.chat"; matchId: string; message: BattleChatMessage }
+  | { type: "battle.chat.rejected"; requestId?: string; code: string; message: string }
   | { type: "opponent.connection"; connected: boolean }
   | { type: "pong"; sentAt: number; serverAt: number };

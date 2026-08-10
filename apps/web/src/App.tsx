@@ -84,7 +84,9 @@ function GameApp() {
           pending={game.pending}
           opponentConnected={game.opponentConnected}
           lastEvents={game.lastEvents}
+          chatMessages={game.chatMessages}
           onCommand={game.dispatch}
+          onSendChat={game.sendChat}
           onExit={game.leaveBattle}
         />
       ) : (
