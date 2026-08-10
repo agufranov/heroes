@@ -76,6 +76,10 @@ export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsert
     return stopMusic;
   }, []);
 
+  useEffect(() => {
+    if (cdErrorOpen) playWindowsError();
+  }, [cdErrorOpen]);
+
   const saveName = () => {
     const cleanName = playerName.trim().slice(0, 24) || "Странник";
     localStorage.setItem("ironbound.player-name", cleanName);
@@ -83,7 +87,6 @@ export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsert
   };
 
   const showCdError = () => {
-    playWindowsError();
     onCdErrorOpenChange(true);
   };
 
