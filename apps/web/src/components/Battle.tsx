@@ -391,7 +391,7 @@ export function Battle({ battle, side, mode, connection, pending, opponentConnec
             {hoverPreview && hoveredStackId ? (
               <><Swords size={16} /><span>{hoverPreview.ranged ? "Выстрел" : "Атака"}: <strong>{hoverPreview.min}–{hoverPreview.max} урона</strong></span><i /><span>потери: <strong>{hoverPreview.minKills}–{hoverPreview.maxKills}</strong></span></>
             ) : acting ? (
-              <><Info size={15} /><span>{canAct ? "Выберите подсвеченную клетку или вражеский отряд" : `Ход: ${CREATURES[acting.creatureId]!.plural}`}</span><i /><span>W/Ц — ждать · D/В — защита · S/Ы — магия · I/Ш — сведения</span></>
+              <><Info size={15} /><span>{canAct ? "Выберите подсвеченную клетку или вражеский отряд" : `Ход: ${CREATURES[acting.creatureId]!.plural}`}</span><i /><span>W — ждать · D — защита · S — магия · I — сведения</span></>
             ) : <span>Бой завершён</span>}
           </div>
         </div>
@@ -403,10 +403,10 @@ export function Battle({ battle, side, mode, connection, pending, opponentConnec
           {acting ? <><UnitMedallion stack={acting} active /><div><small>СЕЙЧАС ХОДИТ</small><strong>{CREATURES[acting.creatureId]!.name}</strong><span><Heart size={12} /> {acting.hpTop}/{CREATURES[acting.creatureId]!.hp} · ⚔ {CREATURES[acting.creatureId]!.attack} · ◆ {CREATURES[acting.creatureId]!.defense}</span></div></> : <span>Бой окончен</span>}
         </div>
         <div className="dock-actions">
-          <button disabled={!canAct || !acting || acting.waited} onClick={() => acting && onCommand({ type: "WAIT", stackId: acting.id })}><Hourglass size={21} /><span>Ждать<kbd>W / Ц</kbd></span></button>
-          <button disabled={!canAct || !acting} onClick={() => acting && onCommand({ type: "DEFEND", stackId: acting.id })}><Shield size={22} /><span>Защита<kbd>D / В</kbd></span></button>
-          <button className="spellbook-button" disabled={!canAct} onClick={() => setSpellbookOpen(true)}><BookOpen size={24} /><span>Заклинания<kbd>S / Ы</kbd></span><b>{battle.players[side].mana}</b></button>
-          <button onClick={() => acting && setInspectedId(acting.id)}><Info size={21} /><span>Сведения<kbd>I / Ш</kbd></span></button>
+          <button disabled={!canAct || !acting || acting.waited} onClick={() => acting && onCommand({ type: "WAIT", stackId: acting.id })}><Hourglass size={21} /><span>Ждать<kbd>W</kbd></span></button>
+          <button disabled={!canAct || !acting} onClick={() => acting && onCommand({ type: "DEFEND", stackId: acting.id })}><Shield size={22} /><span>Защита<kbd>D</kbd></span></button>
+          <button className="spellbook-button" disabled={!canAct} onClick={() => setSpellbookOpen(true)}><BookOpen size={24} /><span>Заклинания<kbd>S</kbd></span><b>{battle.players[side].mana}</b></button>
+          <button onClick={() => acting && setInspectedId(acting.id)}><Info size={21} /><span>Сведения<kbd>I</kbd></span></button>
         </div>
         <div className="dock-secondary">
           <button className={chatOpen ? "is-active" : ""} onClick={() => { setChatOpen((value) => !value); setLogOpen(false); }}><MessagesSquare size={19} /><span>Чат</span></button>
