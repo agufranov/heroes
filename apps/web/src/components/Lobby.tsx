@@ -9,6 +9,10 @@ import { WindowsErrorDialog } from "./WindowsErrorDialog";
 interface LobbyProps {
   connection: ConnectionState;
   waiting: boolean;
+  cdInserted: boolean;
+  cdErrorOpen: boolean;
+  onCdInsertedChange: (inserted: boolean) => void;
+  onCdErrorOpenChange: (open: boolean) => void;
   onPractice: (armyId: string, playerName: string) => void;
   onOnline: (armyId: string, playerName: string) => void;
   onCancelQueue: () => void;
@@ -58,12 +62,10 @@ function RosterRow({ army, index }: { army: ArmyPreset; index: number }) {
   );
 }
 
-export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue }: LobbyProps) {
+export function Lobby({ connection, waiting, cdInserted, cdErrorOpen, onCdInsertedChange, onCdErrorOpenChange, onPractice, onOnline, onCancelQueue }: LobbyProps) {
   const [audioMuted, toggleAudio] = useAudioMuted();
-  const [cdInserted, setCdInserted] = useState(true);
   const [selectedId, setSelectedId] = useState(ARMIES[0]!.id);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem("ironbound.player-name") || "Странник");
-  const [cdErrorOpen, setCdErrorOpen] = useState(false);
   const selected = ARMIES.find((army) => army.id === selectedId)!;
   const power = armyPower(selected);
   const averagePower = useMemo(() => ARMIES.reduce((sum, army) => sum + armyPower(army), 0) / ARMIES.length, []);
@@ -82,7 +84,7 @@ export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue
 
   const showCdError = () => {
     playWindowsError();
-    setCdErrorOpen(true);
+    onCdErrorOpenChange(true);
   };
 
   const startPractice = () => {
@@ -107,7 +109,7 @@ export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue
           <span className="build-chip">PLAYTEST · 0.1</span>
           <button
             className={`cd-toggle ${cdInserted ? "is-inserted" : ""}`}
-            onClick={() => setCdInserted((inserted) => !inserted)}
+            onClick={() => onCdInsertedChange(!cdInserted)}
             aria-pressed={cdInserted}
             aria-label={cdInserted ? "Извлечь оригинальный CD Heroes III" : "Вставить оригинальный CD Heroes III"}
           >
@@ -217,7 +219,11 @@ export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue
           </div>
         </div>
       )}
-      <WindowsErrorDialog open={cdErrorOpen} onClose={() => setCdErrorOpen(false)} />
+      <WindowsErrorDialog
+        open={cdErrorOpen}
+        onInsert={() => { onCdInsertedChange(true); onCdErrorOpenChange(false); }}
+        onCancel={() => onCdErrorOpenChange(false)}
+      />
     </main>
   );
 }

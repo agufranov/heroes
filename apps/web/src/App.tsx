@@ -56,6 +56,8 @@ function AudioGate({ onStarted }: { onStarted: () => void }) {
 function GameApp() {
   const game = useGameSession();
   const demoStarted = useRef(false);
+  const [cdInserted, setCdInserted] = useState(false);
+  const [cdErrorOpen, setCdErrorOpen] = useState(true);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -89,6 +91,10 @@ function GameApp() {
         <Lobby
           connection={game.connection}
           waiting={game.waiting}
+          cdInserted={cdInserted}
+          cdErrorOpen={cdErrorOpen}
+          onCdInsertedChange={setCdInserted}
+          onCdErrorOpenChange={setCdErrorOpen}
           onPractice={game.startPractice}
           onOnline={game.startOnline}
           onCancelQueue={game.cancelQueue}

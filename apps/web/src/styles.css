@@ -282,13 +282,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold-bright
 .text-button { margin-top: 18px; border: 0; border-bottom: 1px solid #7b8177; padding: 5px 1px; color: #a7aca3; background: transparent; font-size: var(--type-small); cursor: pointer; }
 
 /* Windows 98 CD error */
-.win98-modal-layer { position: fixed; z-index: 220; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.28); }
+.win98-modal-layer { position: fixed; z-index: 220; inset: 0; overflow: hidden; background: rgba(0,0,0,.28); }
 .win98-dialog {
-  width: min(430px, calc(100vw - 28px)); padding: 3px 3px 18px;
+  width: min(430px, calc(100vw - 28px)); position: absolute; padding: 3px 3px 18px;
   border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #080808; border-bottom: 2px solid #080808;
   color: #000; background: #c0c0c0; box-shadow: 2px 2px 0 #000; font: 14px/1.35 "MS Sans Serif", Tahoma, sans-serif;
 }
-.win98-dialog__titlebar { min-height: 27px; display: flex; align-items: center; justify-content: space-between; padding: 2px 3px 2px 7px; color: #fff; background: linear-gradient(90deg, #000080, #1084d0); }
+.win98-dialog--ghost { z-index: 0; pointer-events: none; }
+.win98-dialog:not(.win98-dialog--ghost) { z-index: 1; }
+.win98-dialog__titlebar { min-height: 27px; display: flex; align-items: center; justify-content: space-between; padding: 2px 3px 2px 7px; color: #fff; background: linear-gradient(90deg, #000080, #1084d0); cursor: move; touch-action: none; user-select: none; }
 .win98-dialog__titlebar strong { font: 700 14px "MS Sans Serif", Tahoma, sans-serif; }
 .win98-dialog__titlebar button, .win98-dialog__ok {
   border-top: 2px solid #fff; border-left: 2px solid #fff; border-right: 2px solid #000; border-bottom: 2px solid #000;
@@ -301,7 +303,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold-bright
 .win98-error-icon { width: 42px; height: 42px; position: relative; display: block; border-radius: 50%; background: #f20d16; box-shadow: inset -2px -2px 0 #9e0000, inset 2px 2px 0 #ff7277; }
 .win98-error-icon i { width: 27px; height: 7px; position: absolute; left: 8px; top: 18px; background: #fff; box-shadow: 1px 1px 0 #7f0000; transform: rotate(45deg); }
 .win98-error-icon i:last-child { transform: rotate(-45deg); }
-.win98-dialog__ok { min-width: 88px; min-height: 30px; display: block; margin: 0 auto; padding: 2px 18px 3px; font-weight: 400; }
+.win98-dialog__actions { display: flex; justify-content: center; gap: 10px; }
+.win98-dialog__ok { min-width: 124px; min-height: 30px; display: block; padding: 2px 18px 3px; font-weight: 400; }
 .win98-dialog__ok:focus-visible { outline: 1px dotted #000; outline-offset: -6px; }
 
 /* Battle */
