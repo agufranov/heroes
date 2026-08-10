@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ARMIES, CREATURES, FACTION_NAMES, armyPower, type ArmyPreset } from "@ironbound/game";
-import { ChevronRight, CircleHelp, Gamepad2, Scale, Search, ShieldCheck, Sparkles, Swords, Users, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
+import { ChevronRight, CircleHelp, Disc, Gamepad2, Scale, Search, ShieldCheck, Sparkles, Swords, Users, Volume2, VolumeX, Wifi, WifiOff, X } from "lucide-react";
 import { playMenuTheme, playWindowsError, stopMusic, useAudioMuted } from "../audio/gameAudio";
 import type { ConnectionState } from "../hooks/useGameSession";
 import { UnitSprite } from "./UnitSprite";
@@ -58,8 +58,9 @@ function RosterRow({ army, index }: { army: ArmyPreset; index: number }) {
   );
 }
 
-export function Lobby({ connection, waiting, onCancelQueue }: LobbyProps) {
+export function Lobby({ connection, waiting, onPractice, onOnline, onCancelQueue }: LobbyProps) {
   const [audioMuted, toggleAudio] = useAudioMuted();
+  const [cdInserted, setCdInserted] = useState(true);
   const [selectedId, setSelectedId] = useState(ARMIES[0]!.id);
   const [playerName, setPlayerName] = useState(() => localStorage.getItem("ironbound.player-name") || "Странник");
   const [cdErrorOpen, setCdErrorOpen] = useState(false);
@@ -84,6 +85,16 @@ export function Lobby({ connection, waiting, onCancelQueue }: LobbyProps) {
     setCdErrorOpen(true);
   };
 
+  const startPractice = () => {
+    if (!cdInserted) { showCdError(); return; }
+    onPractice(selected.id, saveName());
+  };
+
+  const startOnline = () => {
+    if (!cdInserted) { showCdError(); return; }
+    onOnline(selected.id, saveName());
+  };
+
   return (
     <main className="lobby-shell">
       <div className="lobby-noise" />
@@ -94,6 +105,17 @@ export function Lobby({ connection, waiting, onCancelQueue }: LobbyProps) {
         </a>
         <div className="lobby-header__meta">
           <span className="build-chip">PLAYTEST · 0.1</span>
+          <button
+            className={`cd-toggle ${cdInserted ? "is-inserted" : ""}`}
+            onClick={() => setCdInserted((inserted) => !inserted)}
+            aria-pressed={cdInserted}
+            aria-label={cdInserted ? "Извлечь оригинальный CD Heroes III" : "Вставить оригинальный CD Heroes III"}
+          >
+            <Disc size={16} />
+            <span>CD</span>
+            <i aria-hidden="true"><b /></i>
+            <strong>{cdInserted ? "ВСТАВЛЕН" : "ИЗВЛЕЧЁН"}</strong>
+          </button>
           <span className={`connection-chip ${connection}`}>
             {connection === "online" ? <Wifi size={14} /> : <WifiOff size={14} />}
             {connection === "online" ? "Сервер доступен" : connection === "connecting" ? "Подключение…" : "Сервер не отвечает"}
@@ -167,10 +189,10 @@ export function Lobby({ connection, waiting, onCancelQueue }: LobbyProps) {
           <span className="power-total"><Scale size={15} /><b>{power.toLocaleString("ru-RU")}</b> силы</span>
         </div>
         <div className="match-actions">
-          <button className="button button--secondary" onClick={showCdError}>
+          <button className="button button--secondary" onClick={startPractice}>
             <Gamepad2 size={19} /><span><small>ПРОВЕРИТЬ СОСТАВ</small>Бой с тактиком</span>
           </button>
-          <button className="button button--primary" onClick={showCdError}>
+          <button className="button button--primary" disabled={cdInserted && connection !== "online"} onClick={startOnline}>
             <Search size={20} /><span><small>БЫСТРЫЙ ПОИСК</small>Найти соперника</span><ChevronRight size={20} />
           </button>
         </div>
